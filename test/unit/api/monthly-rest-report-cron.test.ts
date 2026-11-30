@@ -1,5 +1,6 @@
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GET } from "@/app/api/cron/monthly-rest-report/[run]/route";
+import { GET, POST } from "@/app/api/cron/monthly-rest-report/[run]/route";
 import { scheduledRestReportRun } from "@/lib/reporting/monthly-rest-report";
 import { sendOrCaptureEmail } from "@/lib/email/dev-email-outbox";
 
@@ -83,9 +84,27 @@ describe("envío del informe mensual", () => {
   it("rechaza accesos sin autorización y se detiene si está activo el modo de pruebas", async () => {
     expect((await call("preview", "")).status).toBe(401);
     vi.stubEnv("EMAIL_TEST_MODE", "true");
-    expect((await call("preview")).status).toBe(503);
+    vi.setSystemTime(delivery);
+    expect((await call("delivery")).status).toBe(503);
     expect(storage.upload).not.toHaveBeenCalled();
     expect(sendOrCaptureEmail).not.toHaveBeenCalled();
+  });
+
+  it("allows a scoped recovery proof for today's preview without forwarding to test recipients", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "role-test");
+    vi.stubEnv("EMAIL_TEST_MODE", "true");
+    const proof = createHmac("sha256", "role-test")
+      .update(`emb-app:monthly-rest-report:recover:${date}:preview`).digest("hex");
+    const recover = (run: "preview" | "delivery") => POST(new Request(`https://emb.example/api/cron/monthly-rest-report/${run}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${proof}` },
+    }), { params: Promise.resolve({ run }) });
+
+    expect((await recover("delivery")).status).toBe(403);
+    expect((await recover("preview")).status).toBe(200);
+    expect(sendOrCaptureEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      to: ["cmurillo@embperujapan.org"],
+    }));
   });
 
   it("reserva una sola prueba simultánea, seguida por el envío al directorio", async () => {
