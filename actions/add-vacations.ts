@@ -6,11 +6,8 @@ import { formatInTimeZone } from "date-fns-tz";
 import { vacationSchema } from "@/lib/validation/schemas";
 import { sendOrCaptureEmail } from "@/lib/email/dev-email-outbox";
 import { VacationRequestAdmin } from "@/components/email/templates/vacation/vacation-request-admin";
-import {
-  buildUrl,
-  resolveEmailRecipients,
-} from "@/components/email/utils/email-config";
-import { getActiveAdminEmails } from "@/lib/notifications/get-active-admin-emails";
+import { buildUrl } from "@/components/email/utils/email-config";
+import { getApprovalEmailRecipients } from "@/lib/notifications/approval-email-recipients";
 import React from "react";
 
 interface AddVacationResponse {
@@ -109,33 +106,34 @@ export const addVacation = async (data: unknown): Promise<AddVacationResponse> =
       return { success: false, error: "No se pudo registrar la solicitud de vacaciones" };
     }
 
-    const adminEmails = await getActiveAdminEmails();
-    const to = resolveEmailRecipients(adminEmails, user.email);
     const userName = (insertedRows[0] as { users_name?: string })?.users_name || user.email || "Usuario";
 
     try {
-      await sendOrCaptureEmail({
-        to,
-        subject: `Nueva Solicitud de Vacaciones - ${userName}`,
-        templateName: "VacationRequestAdmin",
-        triggeredByUserId: user.id,
-        payload: {
-          userName,
-          userEmail: user.email || 'usuario@example.com',
-          startDate: startDate.toISOString(),
-          finishDate: finishDate.toISOString(),
-          days,
-          approvalUrl: buildUrl('/'),
-        },
-        react: React.createElement(VacationRequestAdmin, {
-          userName,
-          userEmail: user.email || 'usuario@example.com',
-          startDate: startDate.toISOString(),
-          finishDate: finishDate.toISOString(),
-          days,
-          approvalUrl: buildUrl('/'),
-        }),
-      });
+      const { recipients } = await getApprovalEmailRecipients(user.email);
+      if (recipients.length) {
+        await sendOrCaptureEmail({
+          to: recipients,
+          subject: `Nueva Solicitud de Vacaciones - ${userName}`,
+          templateName: "VacationRequestAdmin",
+          triggeredByUserId: user.id,
+          payload: {
+            userName,
+            userEmail: user.email || 'usuario@example.com',
+            startDate: startDate.toISOString(),
+            finishDate: finishDate.toISOString(),
+            days,
+            approvalUrl: buildUrl('/'),
+          },
+          react: React.createElement(VacationRequestAdmin, {
+            userName,
+            userEmail: user.email || 'usuario@example.com',
+            startDate: startDate.toISOString(),
+            finishDate: finishDate.toISOString(),
+            days,
+            approvalUrl: buildUrl('/'),
+          }),
+        });
+      }
     } catch {
       // No fallar la solicitud si solo falla el envío de email.
     }

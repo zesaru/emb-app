@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { compensatorySchema } from "@/lib/validation/schemas";
 import { sendOrCaptureEmail } from "@/lib/email/dev-email-outbox";
 import { CompensatoryRequestAdmin } from "@/components/email/templates/compensatory/compensatory-request-admin";
-import { buildUrl, resolveEmailRecipients } from "@/components/email/utils/email-config";
-import { getActiveAdminEmails } from "@/lib/notifications/get-active-admin-emails";
+import { buildUrl } from "@/components/email/utils/email-config";
+import { getApprovalEmailRecipients } from "@/lib/notifications/approval-email-recipients";
 import React from "react";
 
 export const addPost = async (formData: FormData) => {
@@ -55,17 +55,17 @@ export const addPost = async (formData: FormData) => {
       return { success: false, error: "Error creando registro" };
     }
 
-    const adminEmails = await getActiveAdminEmails();
-    const recipients = resolveEmailRecipients(adminEmails, user.email);
-    const { data: userProfile } = await supabase
-      .from("users")
-      .select("name")
-      .eq("id", user.id)
-      .single();
-    const userName = userProfile?.name?.trim() || user.email || "Usuario";
-
     if (result.data) {
       try {
+        const { recipients } = await getApprovalEmailRecipients(user.email);
+        if (!recipients.length) return { success: true, data: result.data };
+
+        const { data: userProfile } = await supabase
+          .from("users")
+          .select("name")
+          .eq("id", user.id)
+          .single();
+        const userName = userProfile?.name?.trim() || user.email || "Usuario";
         const compensatoryId = result.data[0]?.id;
         const data = await sendOrCaptureEmail({
           to: recipients,

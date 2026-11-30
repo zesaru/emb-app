@@ -5,11 +5,8 @@ import { revalidatePath } from "next/cache";
 const { sendEmailMock } = vi.hoisted(() => ({
   sendEmailMock: vi.fn(),
 }));
-const { resolveEmailRecipientsMock } = vi.hoisted(() => ({
-  resolveEmailRecipientsMock: vi.fn((recipients: string | string[]) => recipients),
-}));
-const { getActiveAdminEmailsMock } = vi.hoisted(() => ({
-  getActiveAdminEmailsMock: vi.fn(),
+const { getApprovalEmailRecipientsMock } = vi.hoisted(() => ({
+  getApprovalEmailRecipientsMock: vi.fn(),
 }));
 
 vi.mock("@/utils/supabase/server", () => ({
@@ -23,11 +20,10 @@ vi.mock("next/cache", () => ({
 vi.mock("@/components/email/utils/email-config", () => ({
   buildUrl: vi.fn((path: string) => `http://localhost:3003${path}`),
   isEmailDeliveryEnabled: vi.fn(() => true),
-  resolveEmailRecipients: resolveEmailRecipientsMock,
 }));
 
-vi.mock("@/lib/notifications/get-active-admin-emails", () => ({
-  getActiveAdminEmails: (...args: any[]) => getActiveAdminEmailsMock(...args),
+vi.mock("@/lib/notifications/approval-email-recipients", () => ({
+  getApprovalEmailRecipients: (...args: any[]) => getApprovalEmailRecipientsMock(...args),
 }));
 
 describe("add-compensatorio-request", () => {
@@ -52,8 +48,7 @@ describe("add-compensatorio-request", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sendEmailMock.mockResolvedValue({ data: null, error: null });
-    resolveEmailRecipientsMock.mockImplementation((recipients: string | string[]) => recipients);
-    getActiveAdminEmailsMock.mockResolvedValue(["admin1@embperujapan.org", "admin2@embperujapan.org"]);
+    getApprovalEmailRecipientsMock.mockResolvedValue({ adminCount: 2, recipients: ["admin1@embperujapan.org", "admin2@embperujapan.org"] });
   });
 
   it("retorna error cuando no hay sesión", async () => {
@@ -127,17 +122,17 @@ describe("add-compensatorio-request", () => {
       }),
     );
     expect(sendEmailMock).toHaveBeenCalledTimes(1);
-    expect(resolveEmailRecipientsMock).toHaveBeenCalled();
+    expect(getApprovalEmailRecipientsMock).toHaveBeenCalled();
     expect(revalidatePath).toHaveBeenCalledWith("/compensatorios/");
     expect(revalidatePath).toHaveBeenCalledWith("/compensatorios/request/");
   });
 
   it("usa destinatarios resueltos para respetar test mode/dedupe", async () => {
     const rpcMock = vi.fn().mockResolvedValue({ data: null, error: null });
-    resolveEmailRecipientsMock.mockReturnValueOnce([
+    getApprovalEmailRecipientsMock.mockResolvedValueOnce({ adminCount: 2, recipients: [
       "cmurillo@embperujapan.org",
       "sistema@embperujapan.org",
-    ]);
+    ] });
     vi.mocked(createClient).mockResolvedValue({
       auth: {
         getUser: vi.fn().mockResolvedValue({
@@ -158,8 +153,7 @@ describe("add-compensatorio-request", () => {
     });
 
     expect(result).toEqual({ success: true });
-    expect(resolveEmailRecipientsMock).toHaveBeenCalledWith(
-      ["admin1@embperujapan.org", "admin2@embperujapan.org"],
+    expect(getApprovalEmailRecipientsMock).toHaveBeenCalledWith(
       "cmurillo@embperujapan.org",
     );
     expect(sendEmailMock).toHaveBeenCalledWith(

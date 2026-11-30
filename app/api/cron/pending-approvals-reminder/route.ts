@@ -3,9 +3,9 @@ import React from "react";
 
 import { verifyCronSecret } from "@/lib/cron/verify-cron-secret";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getActiveAdminEmails } from "@/lib/notifications/get-active-admin-emails";
+import { getApprovalEmailRecipients } from "@/lib/notifications/approval-email-recipients";
 import { sendOrCaptureEmail } from "@/lib/email/dev-email-outbox";
-import { buildUrl, isEmailTestMode, resolveEmailRecipients } from "@/components/email/utils/email-config";
+import { buildUrl, isEmailTestMode } from "@/components/email/utils/email-config";
 import PendingApprovalsReminder, {
   type PendingApprovalsCategory,
 } from "@/components/email/templates/system/pending-approvals-reminder";
@@ -79,20 +79,11 @@ export async function GET(request: Request) {
       return NextResponse.json({ sent: false, reason: "no pending requests older than 3 days" });
     }
 
-    const realAdminEmails = await getActiveAdminEmails();
-
-    // En EMAIL_TEST_MODE, no le mandamos el recordatorio a los admins reales:
-    // resolveEmailRecipients lo colapsa a EMAIL_TEST_USER + el correo de
-    // sistema, igual que ya hacen las notificaciones de compensatorios/
-    // vacaciones. Así se puede probar el endpoint en vivo sin spamear a
-    // todo el equipo de administradores.
-    const resolvedRecipients = resolveEmailRecipients(realAdminEmails);
-    const recipientEmails = Array.isArray(resolvedRecipients) ? resolvedRecipients : [resolvedRecipients];
+    const { adminCount, recipients } = await getApprovalEmailRecipients();
 
     const dashboardUrl = buildUrl("/");
 
-    for (const email of recipientEmails) {
-      if (!email) continue;
+    for (const email of recipients) {
       await sendOrCaptureEmail({
         to: email,
         subject: `Recordatorio amistoso: ${totalCount} solicitud${totalCount === 1 ? "" : "es"} pendiente${totalCount === 1 ? "" : "s"} de aprobar`,
@@ -107,10 +98,10 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json({
-      sent: true,
+      sent: recipients.length > 0,
       testMode: isEmailTestMode(),
-      admins: realAdminEmails.length,
-      recipients: recipientEmails.length,
+      admins: adminCount,
+      recipients: recipients.length,
       counts: {
         compensatorys: compensatorys.length,
         compensatoryHours: compensatoryHours.length,

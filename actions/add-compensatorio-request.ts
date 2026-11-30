@@ -6,8 +6,8 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { compensatoryRequestSchema } from "@/lib/validation/schemas";
 import { sendOrCaptureEmail } from "@/lib/email/dev-email-outbox";
 import { CompensatoryUseRequestAdmin } from "@/components/email/templates/compensatory/compensatory-use-request-admin";
-import { buildUrl, resolveEmailRecipients } from "@/components/email/utils/email-config";
-import { getActiveAdminEmails } from "@/lib/notifications/get-active-admin-emails";
+import { buildUrl } from "@/components/email/utils/email-config";
+import { getApprovalEmailRecipients } from "@/lib/notifications/approval-email-recipients";
 import React from "react";
 import { z } from "zod";
 
@@ -69,35 +69,36 @@ export async function addCompensatorioRequest(
       return { success: false, error: "Error procesando solicitud" };
     }
 
-    const adminEmails = await getActiveAdminEmails();
-    const recipients = resolveEmailRecipients(adminEmails, user.email);
-    const { data: userProfile } = await supabase
-      .from("users")
-      .select("name")
-      .eq("id", user.id)
-      .single();
-    const userName = userProfile?.name?.trim() || user.email || "Usuario";
     try {
-      await sendOrCaptureEmail({
-        to: recipients,
-        subject: `Solicitud de Uso de Horas Compensatorias - ${userName}`,
-        templateName: "CompensatoryUseRequestAdmin",
-        triggeredByUserId: user.id,
-        payload: {
-          userName,
-          userEmail: user.email || 'usuario@example.com',
-          hours: validated.hours,
-          reasonDate: validated.dob.toISOString(),
-          approvalUrl: buildUrl('/'),
-        },
-        react: React.createElement(CompensatoryUseRequestAdmin, {
-          userName,
-          userEmail: user.email || 'usuario@example.com',
-          hours: validated.hours,
-          reasonDate: validated.dob.toISOString(),
-          approvalUrl: buildUrl('/'),
-        }),
-      });
+      const { recipients } = await getApprovalEmailRecipients(user.email);
+      if (recipients.length) {
+        const { data: userProfile } = await supabase
+          .from("users")
+          .select("name")
+          .eq("id", user.id)
+          .single();
+        const userName = userProfile?.name?.trim() || user.email || "Usuario";
+        await sendOrCaptureEmail({
+          to: recipients,
+          subject: `Solicitud de Uso de Horas Compensatorias - ${userName}`,
+          templateName: "CompensatoryUseRequestAdmin",
+          triggeredByUserId: user.id,
+          payload: {
+            userName,
+            userEmail: user.email || 'usuario@example.com',
+            hours: validated.hours,
+            reasonDate: validated.dob.toISOString(),
+            approvalUrl: buildUrl('/'),
+          },
+          react: React.createElement(CompensatoryUseRequestAdmin, {
+            userName,
+            userEmail: user.email || 'usuario@example.com',
+            hours: validated.hours,
+            reasonDate: validated.dob.toISOString(),
+            approvalUrl: buildUrl('/'),
+          }),
+        });
+      }
 
       revalidatePath(`/compensatorios/`);
       revalidatePath(`/compensatorios/request/`);

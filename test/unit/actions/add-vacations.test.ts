@@ -7,10 +7,9 @@ import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { addVacation } from '@/actions/add-vacations'
 
-const { sendEmailMock, resolveEmailRecipientsMock, getActiveAdminEmailsMock } = vi.hoisted(() => ({
+const { sendEmailMock, getApprovalEmailRecipientsMock } = vi.hoisted(() => ({
   sendEmailMock: vi.fn(),
-  resolveEmailRecipientsMock: vi.fn((recipients: string | string[]) => recipients),
-  getActiveAdminEmailsMock: vi.fn(),
+  getApprovalEmailRecipientsMock: vi.fn(),
 }))
 
 vi.mock('@/utils/supabase/server', () => ({
@@ -24,19 +23,17 @@ vi.mock('next/cache', () => ({
 vi.mock('@/components/email/utils/email-config', () => ({
   buildUrl: vi.fn((path: string) => `https://emb-app.vercel.app${path}`),
   isEmailDeliveryEnabled: vi.fn(() => true),
-  resolveEmailRecipients: resolveEmailRecipientsMock,
 }))
 
-vi.mock('@/lib/notifications/get-active-admin-emails', () => ({
-  getActiveAdminEmails: (...args: any[]) => getActiveAdminEmailsMock(...args),
+vi.mock('@/lib/notifications/approval-email-recipients', () => ({
+  getApprovalEmailRecipients: (...args: any[]) => getApprovalEmailRecipientsMock(...args),
 }))
 
 describe('addVacation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     sendEmailMock.mockResolvedValue({ data: null, error: null })
-    resolveEmailRecipientsMock.mockImplementation((recipients: string | string[]) => recipients)
-    getActiveAdminEmailsMock.mockResolvedValue(['admin1@embperujapan.org', 'admin2@embperujapan.org'])
+    getApprovalEmailRecipientsMock.mockResolvedValue({ adminCount: 2, recipients: ['admin1@embperujapan.org', 'admin2@embperujapan.org'] })
   })
 
   it('retorna error cuando no hay sesión', async () => {
@@ -172,17 +169,17 @@ describe('addVacation', () => {
 
     expect(response).toEqual({ success: true })
     expect(sendEmailMock).toHaveBeenCalledTimes(1)
-    expect(resolveEmailRecipientsMock).toHaveBeenCalled()
+    expect(getApprovalEmailRecipientsMock).toHaveBeenCalled()
     expect(revalidatePath).toHaveBeenCalledWith('/')
     expect(revalidatePath).toHaveBeenCalledWith('/vacaciones')
     expect(revalidatePath).toHaveBeenCalledWith('/vacaciones/new')
   })
 
   it('en modo test envía solo a usuaria y sistema', async () => {
-    resolveEmailRecipientsMock.mockReturnValueOnce([
+    getApprovalEmailRecipientsMock.mockResolvedValueOnce({ adminCount: 2, recipients: [
       'auemise@embperujapan.org',
       'sistema@embperujapan.org',
-    ])
+    ] })
 
     const rpcMock = vi.fn().mockResolvedValue({
       data: [{ users_name: 'Akiko Uemise' }],

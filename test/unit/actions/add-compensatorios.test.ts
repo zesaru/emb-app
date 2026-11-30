@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const createClientMock = vi.fn();
 const revalidatePathMock = vi.fn();
 const sendOrCaptureEmailMock = vi.fn();
-const getActiveAdminEmailsMock = vi.fn();
-const resolveEmailRecipientsMock = vi.fn((recipients: string | string[]) => recipients);
+const getApprovalEmailRecipientsMock = vi.fn();
 
 vi.mock("@/utils/supabase/server", () => ({
   createClient: (...args: any[]) => createClientMock(...args),
@@ -18,13 +17,12 @@ vi.mock("@/lib/email/dev-email-outbox", () => ({
   sendOrCaptureEmail: (...args: any[]) => sendOrCaptureEmailMock(...args),
 }));
 
-vi.mock("@/lib/notifications/get-active-admin-emails", () => ({
-  getActiveAdminEmails: (...args: any[]) => getActiveAdminEmailsMock(...args),
+vi.mock("@/lib/notifications/approval-email-recipients", () => ({
+  getApprovalEmailRecipients: (...args: any[]) => getApprovalEmailRecipientsMock(...args),
 }));
 
 vi.mock("@/components/email/utils/email-config", () => ({
   buildUrl: (path: string) => `http://localhost:3003${path}`,
-  resolveEmailRecipients: resolveEmailRecipientsMock,
 }));
 
 function buildFormData(overrides: Partial<Record<string, string>> = {}) {
@@ -43,8 +41,7 @@ describe("addPost", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sendOrCaptureEmailMock.mockResolvedValue({});
-    getActiveAdminEmailsMock.mockResolvedValue(["admin1@embperujapan.org", "admin2@embperujapan.org"]);
-    resolveEmailRecipientsMock.mockImplementation((recipients: string | string[]) => recipients);
+    getApprovalEmailRecipientsMock.mockResolvedValue({ adminCount: 2, recipients: ["admin1@embperujapan.org", "admin2@embperujapan.org"] });
   });
 
   it("retorna error y no envía email si el insert falla", async () => {
