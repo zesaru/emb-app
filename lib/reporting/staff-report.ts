@@ -113,7 +113,10 @@ export function isExpiringSoon(date: string, today: string) {
     (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000;
   return difference >= 0 && difference <= 90;
 }
-export function availableGrantBuckets(grants: ReportGrant[], today: string): ExpirationBucket[] {
+export function availableGrantBuckets(
+  grants: ReadonlyArray<Pick<ReportGrant, "granted_on" | "expires_on" | "days_remaining">>,
+  today: string,
+): ExpirationBucket[] {
   const grouped = new Map<string, number>();
   for (const grant of grants) {
     if (
