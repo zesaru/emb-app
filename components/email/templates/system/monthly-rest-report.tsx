@@ -81,14 +81,6 @@ export function MonthlyRestReport({ rows, date }: MonthlyRestReportProps) {
           sin vacaciones disfrutadas registradas. Conviene consultar su disponibilidad para el calendario.
         </EmailParagraph>
       )}
-      <EmailHeading level={3}>Reconocimiento</EmailHeading>
-      <EmailParagraph>
-        Agradecemos al personal que apoyó las actividades de la Embajada durante fines de semana y
-        feriados. Se recomienda acompañar este reconocimiento con facilidades para programar el descanso.
-      </EmailParagraph>
-      <EmailParagraph>
-        Para consultas o correcciones sobre el reporte, comuníquese con el área de Administración.
-      </EmailParagraph>
     </EmailLayout>
   );
 }
