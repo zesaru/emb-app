@@ -134,8 +134,9 @@ export const addVacation = async (data: unknown): Promise<AddVacationResponse> =
           }),
         });
       }
-    } catch {
-      // No fallar la solicitud si solo falla el envío de email.
+    } catch (emailError) {
+      // No fallar la solicitud si solo falla el envío de email, pero dejar rastro en los logs.
+      console.error("Error enviando email de solicitud de vacaciones:", emailError);
     }
 
     revalidatePath("/");

@@ -107,6 +107,7 @@ export async function addCompensatorioRequest(
       }
     } catch (error) {
       // La solicitud ya fue registrada; el correo puede reintentarse sin duplicar la solicitud.
+      console.error("Error enviando email de solicitud de compensatorio:", error);
       revalidatePath(`/compensatorios/`);
       revalidatePath(`/compensatorios/request/`);
       return { success: true, warning: "Solicitud registrada, pero falló el envío de email" };
