@@ -15,6 +15,7 @@ interface VacationInput {
   user_id: string;
   email: string;
   num_vacations: number;
+  revision: number;
   days: number;
 }
 
@@ -47,7 +48,7 @@ export default async function UpdateVacations(vacations: VacationInput) {
     return { success: false, error: "Datos inválidos" };
   }
 
-  const approvedBy = user.id;
+  if (!Number.isInteger(vacations.revision) || vacations.revision < 0) return { success: false, error: "Actualiza la solicitud antes de aprobar." };
   const approvedDateIso = new Date().toISOString();
 
   try {
@@ -57,11 +58,9 @@ export default async function UpdateVacations(vacations: VacationInput) {
         p_vacation_id: vacations.id,
         p_user_id: vacations.user_id,
         p_days: vacations.days,
-        p_approved_by: approvedBy,
-        p_approved_at: approvedDateIso,
-        p_legacy_balance: vacations.num_vacations,
+        p_revision: vacations.revision,
         p_allow_legacy_fallback: true,
-      } as any,
+      },
     );
 
     if (approvalError) {
@@ -73,6 +72,10 @@ export default async function UpdateVacations(vacations: VacationInput) {
         errorMessage.includes("INSUFFICIENT_LEGACY_BALANCE")
       ) {
         return { success: false, error: "Usuario no tiene suficientes días de vacaciones" };
+      }
+
+      if (errorMessage.includes("VACATION_CHANGED")) {
+        return { success: false, error: "La solicitud cambió. Revisa las fechas antes de aprobar." };
       }
 
       if (errorMessage.includes("VACATION_ALREADY_CONSUMED")) {
@@ -131,6 +134,8 @@ export default async function UpdateVacations(vacations: VacationInput) {
 
     revalidatePath("/");
     revalidatePath("/admin/users");
+    revalidatePath("/vacaciones");
+    revalidatePath("/calendar");
     revalidatePath(`/vacaciones/${vacations.user_id}`);
 
     return {

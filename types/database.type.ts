@@ -463,6 +463,7 @@ export type Database = {
       }
       vacations: {
         Row: {
+          revision: number
           approve_request: boolean | null
           approved_date: string | null
           approvedby: string | null
@@ -478,6 +479,7 @@ export type Database = {
           start: string | null
         }
         Insert: {
+          revision?: number
           approve_request?: boolean | null
           approved_date?: string | null
           approvedby?: string | null
@@ -493,6 +495,7 @@ export type Database = {
           start?: string | null
         }
         Update: {
+          revision?: number
           approve_request?: boolean | null
           approved_date?: string | null
           approvedby?: string | null
@@ -540,13 +543,36 @@ export type Database = {
         Args: { hours: number; user_id: string }
         Returns: undefined
       }
+      pending_vacation_changes: {
+        Args: Record<never, never>
+        Returns: {
+          id: string
+          revision: number
+          owner_id: string
+          person: string | null
+          start_date: string
+          finish_date: string
+          days: number
+          new_start: string
+          new_finish: string
+        }[]
+      }
+      change_vacation_dates: {
+        Args: {
+          p_id: string
+          p_revision: number
+          p_operation: string
+          p_start?: string
+          p_finish?: string
+          p_days?: number
+        }
+        Returns: Json
+      }
       approve_vacation_with_grants: {
         Args: {
           p_allow_legacy_fallback?: boolean
-          p_approved_at: string
-          p_approved_by: string
+          p_revision: number
           p_days: number
-          p_legacy_balance: number
           p_user_id: string
           p_vacation_id: string
         }

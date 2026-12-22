@@ -23,12 +23,13 @@ beforeEach(() => {
           data: call.options?.head ? null : Array.from({ length }, (_,i) => ({ id: String(i), days: 2 })) }).then(resolve);
       },
     };
-    for (const method of ["eq", "gte", "lte", "lt", "or", "order"]) q[method] = (...args: unknown[]) => { call.filters.push([method, ...args]); return q; };
+    for (const method of ["is", "eq", "gte", "lte", "lt", "or", "order"]) q[method] = (...args: unknown[]) => { call.filters.push([method, ...args]); return q; };
     return q;
   });
 });
 it("limita usuarios normales en cada consulta y descarga solo una página", async () => {
   const result = await listVacationRecords({ page: 2 }, new Date("2026-09-30T15:00:00Z"));
+  for (const q of mocks.calls) expect(q.filters).toContainEqual(["is", "cancelled_at", null]);
   expect(result.rows).toHaveLength(1); expect(result.total).toBe(26);
   expect(mocks.calls.every((q) => q.filters.some((f) => f[0] === "eq" && f[1] === "id_user" && f[2] === "own"))).toBe(true);
   expect(mocks.calls.find((q) => q.select.startsWith("id,id_user,"))?.range).toEqual([25,25]);

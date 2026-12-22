@@ -1,5 +1,6 @@
 "use client"
 
+import { ChangeDatesButton } from "@/app/(dashboard)/_components/change-dates-button"
 import { ColumnDef } from "@tanstack/react-table"
 import type { VacationRecord } from '@/actions/list-vacation-records';
 import { formatVacationDate } from '@/lib/vacations/dates';
@@ -7,6 +8,7 @@ import { Eye } from "lucide-react"
 import Link from "next/link"
 
 export const columns: ColumnDef<VacationRecord>[] = [
+  { id: "change", header: "Acción", cell: ({ row }) => <ChangeDatesButton row={row.original} /> },
   {
     accessorKey: "id_user",
     header: "Ver",

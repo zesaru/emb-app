@@ -6,6 +6,8 @@ import { VacationFilters } from "./_components/filters";
 import { redirect } from "next/navigation";
 import { Clock, CalendarCheck, Users } from 'lucide-react';
 
+import { VacationChanges } from "@/app/(dashboard)/_components/vacation-changes";
+
 export const dynamic = "force-dynamic";
 
 export default async function Vacaciones({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -84,7 +86,9 @@ export default async function Vacaciones({ searchParams }: { searchParams: Promi
 
         {/* Tabla de registros */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
-          <DataTable columns={columns} data={vacations} page={result.page} pages={result.pages} />
+          <VacationChanges viewer={user.id}>
+            <DataTable columns={columns} data={vacations} page={result.page} pages={result.pages} />
+          </VacationChanges>
         </div>
       </div>
     </div>

@@ -89,6 +89,7 @@ describe("UpdateVacations", () => {
       user_id: "123e4567-e89b-12d3-a456-426614174000",
       email: "user@example.com",
       num_vacations: 0,
+      revision: 1,
       days: 3,
     });
 
@@ -101,7 +102,7 @@ describe("UpdateVacations", () => {
         p_vacation_id: "123e4567-e89b-12d3-a456-426614174111",
         p_user_id: "123e4567-e89b-12d3-a456-426614174000",
         p_days: 3,
-        p_legacy_balance: 0,
+        p_revision: 1,
         p_allow_legacy_fallback: true,
       }),
     );
@@ -164,6 +165,7 @@ describe("UpdateVacations", () => {
       user_id: "123e4567-e89b-12d3-a456-426614174000",
       email: "user@example.com",
       num_vacations: 10,
+      revision: 1,
       days: 3,
     });
 

@@ -51,16 +51,8 @@ async function persistCapturedEmail(input: {
     triggered_by_user_id: input.triggeredByUserId ?? null,
   });
 
-  if (!insertResult || typeof insertResult.select !== "function") {
-    return;
-  }
-
-  const selectResult = insertResult.select();
-  if (!selectResult || typeof selectResult.single !== "function") {
-    return;
-  }
-
-  const { error } = await selectResult.single();
+  // Staff may insert their own messages, but only admins may read the outbox.
+  const { error } = await insertResult;
   if (error) {
     console.error("Failed to persist dev email outbox record:", error);
   }

@@ -1,5 +1,7 @@
 "use client"
 
+import { ChangeDatesButton } from "@/app/(dashboard)/_components/change-dates-button"
+import { formatVacationDate } from "@/lib/vacations/dates"
 import { ColumnDef } from "@tanstack/react-table"
 import { VacationsWithUser } from '@/types/collections';
 import { CancelRequestButton } from "@/app/(dashboard)/_components/cancel-request-button";
@@ -16,7 +18,7 @@ export const columns: ColumnDef<VacationsWithUser>[] = [
     cell: ({ row }) => {
       const date = row.getValue("request_date") as string | null;
       if (date) {
-        const formatted = new Date(date).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const formatted = formatVacationDate(date);
         return <div className="text-gray-600 font-medium">{formatted}</div>;
       }
       return <div className="text-gray-400">-</div>;
@@ -26,18 +28,11 @@ export const columns: ColumnDef<VacationsWithUser>[] = [
     accessorKey: "period",
     header: "Período",
     cell: ({ row }) => {
-      const period = row.original.period;
+
       const start = row.original.start as string | null;
       const finish = row.original.finish as string | null;
 
-      let description: string | number | null = period;
-      if (!description && start && finish) {
-        const startDate = new Date(start).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
-        const finishDate = new Date(finish).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
-        description = `${startDate} - ${finishDate}`;
-      }
-
-      return <div className="text-gray-800">{description || "Vacaciones"}</div>;
+      return <div className="text-gray-800">{formatVacationDate(start)} – {formatVacationDate(finish)}</div>;
     },
   },
   {
@@ -120,6 +115,7 @@ export const columns: ColumnDef<VacationsWithUser>[] = [
     header: "Acción",
     cell: ({ row }) => (
       <div className="flex flex-col items-start gap-1">
+        {!isCancelled(row.original) && <ChangeDatesButton row={row.original} />}
         <CancelRequestButton
           requestId={row.original.id ?? ""}
           ownerId={row.original.id_user ?? ""}

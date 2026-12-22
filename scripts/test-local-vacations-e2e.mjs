@@ -27,8 +27,12 @@ try {
       const ids = readFileSync(journal, "utf8").trim().split("\n").filter((id) => /^[0-9a-f-]{36}$/.test(id));
       const admin = createClient(values.API_URL, values.SERVICE_ROLE_KEY, { auth: { persistSession: false } });
       if (ids.length) {
+        const mail = await admin.from("dev_email_outbox").delete().in("triggered_by_user_id", ids);
+        if (mail.error) throw mail.error;
         const vacations = await admin.from("vacations").delete().in("id_user", ids);
         if (vacations.error) throw vacations.error;
+        const grants = await admin.from("vacation_grants").delete().in("user_id", ids);
+        if (grants.error) throw grants.error;
         const profiles = await admin.from("users").delete().in("id", ids);
         if (profiles.error) throw profiles.error;
         for (const id of ids) {

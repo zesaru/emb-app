@@ -62,6 +62,7 @@ export function VacationRequestActions({ request }: { request: VacationsWithUser
           user_id: userId,
           email: userEmail || "no-email",
           num_vacations: userVacations,
+          revision: data.revision,
           days: Number(data.days ?? 0),
         }
 
@@ -70,6 +71,7 @@ export function VacationRequestActions({ request }: { request: VacationsWithUser
           toast.success("Vacaciones aprobadas correctamente.")
           router.refresh()
         } else if (response?.error) {
+          router.refresh()
           toast.error(`Error: ${response.error}`)
         } else {
           toast.error("No se pudo completar la aprobación.")

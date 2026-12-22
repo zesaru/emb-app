@@ -9,6 +9,8 @@ import { DataTable } from "./_components/data-table";
 import { columns } from "./_components/columns";
 import { isAdmin } from "@/lib/auth/admin-check";
 
+import { VacationChanges } from "@/app/(dashboard)/_components/vacation-changes";
+
 export const dynamic = "force-dynamic";
 
 export default async function VacacionesById({
@@ -42,7 +44,7 @@ export default async function VacacionesById({
     return new Date(dateB).getTime() - new Date(dateA).getTime();
   });
 
-  const sum = sortedVacations.map((vacation) => ({
+  const sum = sortedVacations.filter(v => !v.cancelled_at).map((vacation) => ({
     days: vacation.days ?? 0,
     approve_request: vacation.approve_request ?? false,
   }));
@@ -137,7 +139,9 @@ export default async function VacacionesById({
         </div>
 
         <div className="overflow-hidden rounded-lg border border-gray-100 bg-white shadow-sm">
-          <DataTable columns={columns} data={sortedVacations} />
+          <VacationChanges viewer={user.id} owner={id}>
+            <DataTable columns={columns} data={sortedVacations} />
+          </VacationChanges>
         </div>
       </div>
     </div>

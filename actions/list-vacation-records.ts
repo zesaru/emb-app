@@ -5,7 +5,7 @@ import { vacationDate, vacationMonth, vacationToday } from "@/lib/vacations/date
 import type { VacationsEntity } from "@/types/collections";
 
 export const VACATION_PAGE_SIZE = 25;
-export type VacationRecord = Pick<VacationsEntity, "id" | "id_user" | "request_date" | "start" | "finish" | "days" | "approve_request"> & {
+export type VacationRecord = Pick<VacationsEntity, "id" | "revision" | "id_user" | "request_date" | "start" | "finish" | "days" | "approve_request"> & {
   user1: { id: string; name: string | null; email: string | null } | null;
 };
 export type VacationFilters = { page?: number; user?: string; status?: "all" | "approved" | "pending"; from?: string; to?: string };
@@ -25,7 +25,7 @@ export async function listVacationRecords(filters: VacationFilters = {}, now = n
   function query(fields: string, head = false) {
     const relation = `user1:users!vacations_id_user_fkey!inner(${fields.startsWith("id,id_user,") ? "id,name,email" : "id"})`;
     let q = supabase.from("vacations").select(`${fields},${relation}`, { count: head ? "exact" : undefined, head })
-      .eq("user1.is_active", true).eq("user1.is_diplomatic", false).gte("days", 0);
+      .eq("user1.is_active", true).eq("user1.is_diplomatic", false).gte("days", 0).is("cancelled_at", null);
     if (!admin) q = q.eq("id_user", user!.id);
     if (filters.from) q = q.gte("start", filters.from);
     if (filters.to) q = q.lte("start", filters.to);
@@ -58,7 +58,7 @@ export async function listVacationRecords(filters: VacationFilters = {}, now = n
   let rows: VacationRecord[] = [];
   if (total > 0) {
     const first = (page - 1) * VACATION_PAGE_SIZE;
-    const result = await query("id,id_user,request_date,start,finish,days,approve_request")
+    const result = await query("id,id_user,revision,request_date,start,finish,days,approve_request")
       .order("request_date", { ascending: false, nullsFirst: false }).order("id", { ascending: false })
       .range(first, Math.min(total - 1, first + VACATION_PAGE_SIZE - 1));
     if (result.error || !result.data) throw failure();

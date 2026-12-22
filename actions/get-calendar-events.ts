@@ -28,7 +28,7 @@ export async function getCalendarEvents(range: CalendarRange) {
     for (let offset = 0; ; offset += 1000) {
       const result = await supabase.from("vacations")
         .select("id,start,finish,user1:users!vacations_id_user_fkey!inner(name)")
-        .eq("user1.is_active", true).eq("user1.is_diplomatic", false).gte("days", 0)
+        .eq("user1.is_active", true).eq("user1.is_diplomatic", false).gte("days", 0).is("cancelled_at", null)
         .lt("start", `${range.end}T00:00:00+09:00`).gte("finish", `${range.start}T00:00:00+09:00`)
         .order("id").range(offset, offset + 999);
       if (result.error) throw new Error("No se pudieron cargar las vacaciones del calendario");
