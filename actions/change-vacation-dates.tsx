@@ -38,7 +38,7 @@ export async function changeVacationDates(input: unknown) {
   }
   try {
     const to = decision ? resolveEmailRecipients(data.email, data.email)
-      : (await getApprovalEmailRecipients(user.email)).recipients;
+      : (await getApprovalEmailRecipients(user.email, change.operation === "edit" ? undefined : user.id)).recipients;
     if (!to?.length) {
       return { success: true, warning: "Se guardó el cambio, pero no hay destinatarios para el aviso por correo." };
     }

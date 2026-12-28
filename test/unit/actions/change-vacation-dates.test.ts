@@ -76,6 +76,7 @@ it("no guarda ni notifica sin sesión", async () => {
 it.each(["edit", "propose"])("envía %s a los revisores con la versión y el periodo elegidos", async operation => {
   const result = await changeVacationDates({ ...edit, operation, revision: 3, owner: "otro" });
   expect(result).toEqual({ success: true });
+  expect(mocks.recipients).toHaveBeenCalledWith(undefined, operation === "propose" ? "owner" : undefined);
   expect(mocks.rpc).toHaveBeenCalledWith("change_vacation_dates", {
     p_id: edit.id, p_revision: 3, p_operation: operation, p_start: edit.start, p_finish: edit.finish, p_days: 1,
   });

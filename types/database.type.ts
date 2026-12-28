@@ -318,6 +318,7 @@ export type Database = {
           num_compensatorys: number | null
           num_vacations: number | null
           position: string | null
+          provisioning_status: string
           role: string | null
           weekly_days: number | null
           weekly_hours: number | null
@@ -337,6 +338,7 @@ export type Database = {
           num_compensatorys?: number | null
           num_vacations?: number | null
           position?: string | null
+          provisioning_status?: string
           role?: string | null
           weekly_days?: number | null
           weekly_hours?: number | null
@@ -356,6 +358,7 @@ export type Database = {
           num_compensatorys?: number | null
           num_vacations?: number | null
           position?: string | null
+          provisioning_status?: string
           role?: string | null
           weekly_days?: number | null
           weekly_hours?: number | null

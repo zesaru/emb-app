@@ -8,7 +8,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 function makeUsersClient(rows: unknown[]) {
-  const selectMock = vi.fn().mockResolvedValue({ data: rows, error: null });
+  const selectMock = vi.fn().mockResolvedValue({
+    data: rows.map(row => ({ provisioning_status: "ready", ...(row as object) })),
+    error: null,
+  });
   const fromMock = vi.fn(() => ({ select: selectMock }));
   return { from: fromMock, __mocks: { fromMock, selectMock } };
 }
@@ -36,6 +39,21 @@ describe("getApprovalEmailRecipients", () => {
     });
   });
 
+  it("solo incluye revisores habilitados y excluye al titular de la propuesta", async () => {
+    const client = makeUsersClient([
+      { id: "1", email: "sin-permiso@test.com", role: "super_admin", admin: null, is_active: true },
+      { id: "2", email: "provisional@test.com", admin: "admin", provisioning_status: "pending", is_active: true },
+      { id: "3", email: "titular@test.com", admin: "admin", is_active: true },
+      { id: "4", email: "revisor@test.com", role: "user", admin: "admin", is_active: null },
+      { id: "5", email: "solo-rol@test.com", role: "admin", admin: null, is_active: true },
+    ]);
+    getSupabaseAdminClientMock.mockReturnValue(client);
+    expect(await getApprovalEmailRecipients("titular@test.com", "3")).toEqual({
+      adminCount: 1, recipients: ["revisor@test.com"],
+    });
+    expect(client.__mocks.selectMock).toHaveBeenCalledWith(expect.stringContaining("provisioning_status"));
+  });
+
   it("excluye admins inactivos", async () => {
     getSupabaseAdminClientMock.mockReturnValue(
       makeUsersClient([
@@ -52,8 +70,8 @@ describe("getApprovalEmailRecipients", () => {
 
   it("excluye la cuenta del embajador de los avisos aunque tenga permisos de administrador", async () => {
     getSupabaseAdminClientMock.mockReturnValue(makeUsersClient([
-      { id: "1", email: "Embajador@test.com", position: " Embajador ", role: "super_admin", is_active: true },
-      { id: "2", email: "otro-admin@test.com", position: "Embajador consejero", role: "admin", is_active: true },
+      { id: "1", email: "Embajador@test.com", position: " Embajador ", admin: "admin", role: "super_admin", is_active: true },
+      { id: "2", email: "otro-admin@test.com", position: "Embajador consejero", admin: "admin", role: "admin", is_active: true },
     ]));
 
     expect(await getApprovalEmailRecipients()).toEqual({
@@ -68,7 +86,7 @@ describe("getApprovalEmailRecipients", () => {
     vi.stubEnv("EMBPERUJAPAN_EMAIL", "sistema@test.com");
     getSupabaseAdminClientMock.mockReturnValue(makeUsersClient([
       { id: "1", email: "embajadora@test.com", position: "Embajadora extraordinaria y plenipotenciaria", role: "user", is_active: true },
-      { id: "2", email: "otro-admin@test.com", role: "admin", is_active: true },
+      { id: "2", email: "otro-admin@test.com", admin: "admin", role: "admin", is_active: true },
     ]));
 
     expect(await getApprovalEmailRecipients()).toEqual({
