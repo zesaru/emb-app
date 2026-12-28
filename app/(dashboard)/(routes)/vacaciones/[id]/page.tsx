@@ -1,4 +1,4 @@
-import { createClient } from "@/utils/supabase/server";
+import { getRequestUser } from "@/lib/auth/request-user";
 import { redirect } from "next/navigation";
 import { User, CalendarDays, CheckCircle, Umbrella } from "lucide-react";
 
@@ -7,7 +7,7 @@ import getUsersById from "@/actions/getUsersById";
 import getVacationswithUserById from "@/actions/getVacationswithUserById";
 import { DataTable } from "./_components/data-table";
 import { columns } from "./_components/columns";
-import { isAdmin } from "@/lib/auth/admin-check";
+import { isAdmin, requireUserActive } from "@/lib/auth/admin-check";
 
 import { VacationChanges } from "@/app/(dashboard)/_components/vacation-changes";
 
@@ -19,16 +19,16 @@ export default async function VacacionesById({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
-
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+    error,
+  } = await getRequestUser();
 
-  if (!user) {
+  if (error || !user) {
     redirect("/login");
   }
 
+  await requireUserActive(user.id);
   if (id !== user.id && !(await isAdmin(user.id))) {
     redirect("/");
   }

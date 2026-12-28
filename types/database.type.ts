@@ -546,6 +546,26 @@ export type Database = {
         Args: { hours: number; user_id: string }
         Returns: undefined
       }
+      vacation_change_history: {
+        Args: { p_owner_id: string }
+        Returns: {
+          vacation_id: string
+          revision: number
+          operation: string
+          changed_at: string
+          actor_name: string | null
+          old_start: string | null
+          old_finish: string | null
+          old_days: number | null
+          new_start: string
+          new_finish: string
+          new_days: number
+        }[]
+      }
+      pending_active_vacation_changes: {
+        Args: { p_staff_only: boolean }
+        Returns: Database["public"]["Functions"]["pending_vacation_changes"]["Returns"]
+      }
       pending_vacation_changes: {
         Args: Record<never, never>
         Returns: {

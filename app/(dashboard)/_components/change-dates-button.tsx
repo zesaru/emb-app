@@ -11,7 +11,8 @@ import { messages, type Change, type Proposal } from "@/lib/vacations/changes";
 import { formatVacationDate, vacationToday } from "@/lib/vacations/dates";
 import type { VacationRecord } from "@/actions/list-vacation-records";
 
-type State = { viewer: string; proposals: Proposal[] };
+export type VacationPeriod = Pick<VacationRecord, "id" | "start" | "finish">;
+type State = { viewer: string; proposals: Proposal[]; periods?: VacationPeriod[] | null };
 const Context = createContext<State>({ viewer: "", proposals: [] });
 
 function dayLabel(value: string | number | null) {
@@ -40,17 +41,17 @@ function useChange(close?: () => void) {
   return { submit, busy };
 }
 
-export function ChangePanel({ viewer, proposals, children }: State & { children: React.ReactNode }) {
+export function ChangePanel({ viewer, proposals, periods, children }: State & { children?: React.ReactNode }) {
   const { submit, busy } = useChange();
-  return <Context.Provider value={{ viewer, proposals }}>
-    {proposals.length > 0 && <section className="m-4 rounded-lg border border-indigo-200 bg-indigo-50 p-4">
-      <h2 className="font-semibold text-indigo-950">Cambios de fechas por revisar</h2>
+  return <Context.Provider value={{ viewer, proposals, periods }}>
+    {proposals.length > 0 && <section aria-labelledby="vacation-changes" className="rounded-lg border border-indigo-200 bg-indigo-50 p-4">
+      <h2 id="vacation-changes" className="font-semibold text-indigo-950">Cambios de fechas por revisar</h2>
       {proposals.map(p => {
         const target = { id: p.id, revision: p.revision };
         const expired = p.start_date <= vacationToday() || p.new_start < vacationToday();
         return <div key={p.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-indigo-200 pt-3 text-sm">
-          <div>
-            <strong>{p.person} · {dayLabel(p.days)}</strong>
+          <div className="min-w-0 break-words tabular-nums">
+            <strong>{p.person || "Usuario"} · {dayLabel(p.days)}</strong>
             <p>Vigente · {formatVacationDate(p.start_date)} – {formatVacationDate(p.finish_date)}</p>
             <p>Propuesta · {formatVacationDate(p.new_start)} – {formatVacationDate(p.new_finish)}</p>
             {expired && <p>El periodo ya no admite aprobación.</p>}
@@ -78,6 +79,7 @@ export function ChangeDatesButton({ row }: { row: Editable }) {
 }
 
 function Editor({ row }: { row: Editable }) {
+  const { periods } = useContext(Context);
   const [open, setOpen] = useState(false);
   const { submit, busy } = useChange(() => setOpen(false));
   const [start, setStart] = useState(row.start ?? "");
@@ -87,6 +89,9 @@ function Editor({ row }: { row: Editable }) {
   const title = approved ? "Proponer cambio" : "Cambiar fechas";
   const today = vacationToday();
   const unchanged = start === row.start && finish === row.finish && Number(days) === row.days;
+  const overlap = open && start && finish >= start && periods?.some(period =>
+    period.id !== row.id && period.start && period.finish && period.start <= finish && period.finish >= start
+  );
   return <Dialog open={open} onOpenChange={value => {
     if (busy) return;
     setOpen(value);
@@ -107,6 +112,11 @@ function Editor({ row }: { row: Editable }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="min-w-0">Inicio<Input required type="date" min={today} value={start} onChange={e => setStart(e.target.value)} /></label>
           <label className="min-w-0">Fin inclusive<Input required type="date" min={start > today ? start : today} value={finish} onChange={e => setFinish(e.target.value)} /></label>
+        </div>
+        <div role="status">
+          {(overlap || periods === null) && <p className="rounded-md border-l-4 border-amber-500 bg-amber-50 p-3 text-amber-950">
+            {overlap ? "Las fechas coinciden con otra solicitud de vacaciones." : "No se pudieron comprobar las coincidencias de fechas."} Puedes continuar.
+          </p>}
         </div>
         <label className="block">Días solicitados<Input required type="number" min={1} max={30} readOnly={approved} value={days} onChange={e => setDays(e.target.value)} /></label>
         <p className="rounded-md bg-indigo-50 p-3 text-indigo-950">{approved
