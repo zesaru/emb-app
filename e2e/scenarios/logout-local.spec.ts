@@ -48,8 +48,13 @@ for (const keyboard of [false, true]) {
       // Refreshing a different session proves this button did not revoke all devices.
       expect((await otherSession.auth.refreshSession()).error).toBeNull();
       await page.goBack();
+      // Let the protected history entry redirect before starting a second navigation.
+      await expect(page).toHaveURL("http://localhost:3000/login");
+      const login = page.getByRole("button", { name: "Ingresar", exact: true });
+      await expect(login).toBeVisible();
       await page.reload();
       await expect(page).toHaveURL("http://localhost:3000/login");
+      await expect(login).toBeVisible();
       await page.goto("/compensatorios");
       await expect(page).toHaveURL("http://localhost:3000/login");
       expect((await page.request.get("/api/calendar?start=2026-10-01&end=2026-11-01")).status()).toBe(401);
