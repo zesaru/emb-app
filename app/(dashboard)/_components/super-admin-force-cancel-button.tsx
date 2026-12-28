@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import superAdminForceCancelCompensatorio from "@/actions/super-admin-force-cancel-compensatorio"
@@ -17,19 +18,21 @@ import {
 } from "@/components/ui/dialog"
 import { supabase } from "@/lib/supabase"
 
-interface SuperAdminForceCancelButtonProps {
+type SuperAdminForceCancelButtonProps = {
   requestId: string
   isCancelled: boolean
-  resource: "vacation" | "compensatorio"
-}
+} & ({ resource: "vacation"; revision: number } | { resource: "compensatorio"; revision?: never })
 
 export function SuperAdminForceCancelButton({
   requestId,
   isCancelled,
   resource,
+  revision,
 }: SuperAdminForceCancelButtonProps) {
+  const router = useRouter()
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
   const [open, setOpen] = useState(false)
+  const [hasRevisionConflict, setHasRevisionConflict] = useState(false)
   const [isSubmitting, startTransition] = useTransition()
 
   useEffect(() => {
@@ -51,14 +54,20 @@ export function SuperAdminForceCancelButton({
 
   const handleConfirm = () => {
     startTransition(async () => {
-      const action = resource === "vacation" ? superAdminForceCancelVacation : superAdminForceCancelCompensatorio
-      const response = await action(requestId)
+      const response = resource === "vacation"
+        ? await superAdminForceCancelVacation(requestId, revision)
+        : await superAdminForceCancelCompensatorio(requestId)
 
       if (response?.success) {
         toast.success("Solicitud eliminada.")
         setOpen(false)
       } else {
         toast.error(response?.error || "No se pudo eliminar la solicitud.")
+        if (resource === "vacation" && "conflict" in response && response.conflict) {
+          setHasRevisionConflict(true)
+          setOpen(false)
+          router.refresh()
+        }
       }
     })
   }
@@ -69,6 +78,7 @@ export function SuperAdminForceCancelButton({
         <Button
           variant="outline"
           size="sm"
+          disabled={hasRevisionConflict}
           className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
         >
           Forzar eliminación
@@ -78,10 +88,9 @@ export function SuperAdminForceCancelButton({
         <DialogHeader>
           <DialogTitle>¿Forzar eliminación de esta solicitud?</DialogTitle>
           <DialogDescription>
-            Esta acción es exclusiva de super administrador y funciona incluso si la
-            solicitud ya fue aprobada. Quedará marcada como cancelada, no podrá
-            revertirse desde la UI, y si estaba aprobada su saldo consumido se
-            restaura automáticamente.
+            {resource === "vacation"
+              ? "La solicitud quedará marcada como cancelada, incluso si ya fue aprobada. Se devolverán los días cuyo descuento esté registrado."
+              : "Esta acción es exclusiva de super administrador y funciona incluso si la solicitud ya fue aprobada. Quedará marcada como cancelada, no podrá revertirse desde la UI, y si estaba aprobada su saldo consumido se restaura automáticamente."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

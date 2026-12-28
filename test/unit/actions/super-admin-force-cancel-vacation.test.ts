@@ -33,7 +33,7 @@ describe("superAdminForceCancelVacation", () => {
     });
 
     const superAdminForceCancelVacation = (await import("@/actions/super-admin-force-cancel-vacation")).default;
-    const result = await superAdminForceCancelVacation(validVacationId);
+    const result = await superAdminForceCancelVacation(validVacationId, 0);
 
     expect(result).toEqual({ success: false, error: "No autorizado" });
   });
@@ -48,7 +48,7 @@ describe("superAdminForceCancelVacation", () => {
     });
 
     const superAdminForceCancelVacation = (await import("@/actions/super-admin-force-cancel-vacation")).default;
-    const result = await superAdminForceCancelVacation("not-a-uuid");
+    const result = await superAdminForceCancelVacation("not-a-uuid", 0);
 
     expect(result).toEqual({ success: false, error: "Datos inválidos" });
   });
@@ -60,14 +60,16 @@ describe("superAdminForceCancelVacation", () => {
     createClientMock.mockResolvedValue({ rpc: rpcMock });
 
     const superAdminForceCancelVacation = (await import("@/actions/super-admin-force-cancel-vacation")).default;
-    const result = await superAdminForceCancelVacation(validVacationId);
+    const result = await superAdminForceCancelVacation(validVacationId, 0);
 
     expect(result).toEqual({ success: true });
     expect(rpcMock).toHaveBeenCalledWith("super_admin_force_cancel_vacation", {
       p_id: validVacationId,
+      p_revision: 0,
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/");
     expect(revalidatePathMock).toHaveBeenCalledWith("/vacaciones");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/vacaciones/[id]", "page");
   });
 
   it("traduce el error del RPC cuando la solicitud ya estaba cancelada", async () => {
@@ -77,11 +79,39 @@ describe("superAdminForceCancelVacation", () => {
     createClientMock.mockResolvedValue({ rpc: rpcMock });
 
     const superAdminForceCancelVacation = (await import("@/actions/super-admin-force-cancel-vacation")).default;
-    const result = await superAdminForceCancelVacation(validVacationId);
+    const result = await superAdminForceCancelVacation(validVacationId, 0);
 
     expect(result).toEqual({
       success: false,
       error: "La solicitud ya estaba cancelada",
     });
+  });
+
+  it.each([-1, 1.5, NaN, Infinity])("rechaza la revisión inválida %s sin llamar al RPC", async (revision) => {
+    requireCurrentUserSuperAdminMock.mockResolvedValue(undefined);
+    const rpcMock = vi.fn().mockResolvedValue({ error: null });
+    createClientMock.mockResolvedValue({ rpc: rpcMock });
+
+    const superAdminForceCancelVacation = (await import("@/actions/super-admin-force-cancel-vacation")).default;
+    const result = await superAdminForceCancelVacation(validVacationId, revision);
+
+    expect(result).toEqual({ success: false, error: "Datos inválidos" });
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("informa el conflicto cuando la solicitud cambió desde que se mostró", async () => {
+    requireCurrentUserSuperAdminMock.mockResolvedValue(undefined);
+    const rpcMock = vi.fn().mockResolvedValue({ error: { message: "VACATION_CHANGED" } });
+    createClientMock.mockResolvedValue({ rpc: rpcMock });
+
+    const superAdminForceCancelVacation = (await import("@/actions/super-admin-force-cancel-vacation")).default;
+    const result = await superAdminForceCancelVacation(validVacationId, 4);
+
+    expect(result).toEqual({
+      success: false,
+      error: "La solicitud cambió. Revisa los datos actuales antes de volver a cancelar.",
+      conflict: true,
+    });
+    expect(revalidatePathMock).not.toHaveBeenCalled();
   });
 });

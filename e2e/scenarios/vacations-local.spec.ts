@@ -105,7 +105,7 @@ test("pagina vacaciones, recupera fallos y protege cambios de fechas, aprobacion
         }).select("id").single();
         expect(cancelled.error).toBeNull();
         const cancelledId = cancelled.data!.id;
-        expect((await owner.rpc("cancel_own_vacation", { p_vacation_id: cancelledId })).error).toBeNull();
+        expect((await owner.rpc("cancel_own_vacation", { p_vacation_id: cancelledId, p_revision: 0 })).error).toBeNull();
         expect((await owner.rpc("change_vacation_dates", { ...edit, p_id: cancelledId })).error?.message).toContain("VACATION_CHANGED");
         expect((await reviewer.rpc("approve_vacation_with_grants", { ...approval, p_vacation_id: cancelledId })).error?.message).toContain("VACATION_CHANGED");
       });

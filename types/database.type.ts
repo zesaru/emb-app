@@ -583,7 +583,7 @@ export type Database = {
       }
       cancel_own_compensatorio: { Args: { p_id: string }; Returns: undefined }
       cancel_own_vacation: {
-        Args: { p_vacation_id: string }
+        Args: { p_vacation_id: string; p_revision: number }
         Returns: undefined
       }
       cleanup_old_login_attempts: { Args: never; Returns: undefined }
@@ -753,6 +753,10 @@ export type Database = {
       restore_backup: { Args: { p_data: Json }; Returns: Json }
       subtract_compensatory_hours: {
         Args: { hours: number; user_id: string }
+        Returns: undefined
+      }
+      super_admin_force_cancel_vacation: {
+        Args: { p_id: string; p_revision: number }
         Returns: undefined
       }
     }

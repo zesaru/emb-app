@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import cancelCompensatorio from "@/actions/cancel-compensatorio"
@@ -17,21 +18,23 @@ import {
 } from "@/components/ui/dialog"
 import { supabase } from "@/lib/supabase"
 
-interface CancelRequestButtonProps {
+type CancelRequestButtonProps = {
   requestId: string
   ownerId: string
   isPending: boolean
-  resource: "vacation" | "compensatorio"
-}
+} & ({ resource: "vacation"; revision: number } | { resource: "compensatorio"; revision?: never })
 
 export function CancelRequestButton({
   requestId,
   ownerId,
   isPending,
   resource,
+  revision,
 }: CancelRequestButtonProps) {
+  const router = useRouter()
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  const [hasRevisionConflict, setHasRevisionConflict] = useState(false)
   const [isSubmitting, startTransition] = useTransition()
 
   useEffect(() => {
@@ -50,14 +53,20 @@ export function CancelRequestButton({
 
   const handleConfirm = () => {
     startTransition(async () => {
-      const action = resource === "vacation" ? cancelVacation : cancelCompensatorio
-      const response = await action(requestId)
+      const response = resource === "vacation"
+        ? await cancelVacation(requestId, revision)
+        : await cancelCompensatorio(requestId)
 
       if (response?.success) {
         toast.success("Solicitud cancelada.")
         setOpen(false)
       } else {
         toast.error(response?.error || "No se pudo cancelar la solicitud.")
+        if (resource === "vacation" && "conflict" in response && response.conflict) {
+          setHasRevisionConflict(true)
+          setOpen(false)
+          router.refresh()
+        }
       }
     })
   }
@@ -68,6 +77,7 @@ export function CancelRequestButton({
         <Button
           variant="outline"
           size="sm"
+          disabled={hasRevisionConflict}
           className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
         >
           Cancelar

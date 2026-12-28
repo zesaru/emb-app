@@ -77,52 +77,23 @@ export const columns: ColumnDef<VacationsWithUser>[] = [
     },
   },
   {
-    id: "saldo",
-    header: "Saldo",
-    cell: ({ row, table }) => {
-      const { rows } = table.getRowModel();
-      const rowIndex = rows.findIndex(r => r.id === row.id);
-
-      // Calcular saldo acumulado (días restantes)
-      // Empezamos con el saldo actual del usuario y vamos restando
-      let balance = 0;
-      const userNumVacations = row.original.user1?.num_vacations ?? 0;
-
-      // El saldo es lo que queda después de todas las vacaciones aprobadas
-      // hasta este punto en orden cronológico inverso (más reciente arriba)
-      let approvedDaysSoFar = 0;
-      for (let i = 0; i <= rowIndex; i++) {
-        const r = rows[i];
-        if (r.original.approve_request && !isCancelled(r.original)) {
-          approvedDaysSoFar += Number(r.original.days ?? 0);
-        }
-      }
-
-      // Mostrar saldo restante en este punto
-      balance = Number(userNumVacations) - approvedDaysSoFar;
-
-      const balanceClass = balance >= 0 ? "text-gray-700" : "text-red-500";
-
-      return (
-        <div className={`font-semibold ${balanceClass}`}>
-          {balance}
-        </div>
-      );
-    },
-  },
-  {
     id: "accion",
     header: "Acción",
     cell: ({ row }) => (
-      <div className="flex flex-col items-start gap-1">
+      <div
+        key={`${row.original.id}:${row.original.revision}`}
+        className="flex flex-col items-start gap-1"
+      >
         {!isCancelled(row.original) && <ChangeDatesButton row={row.original} />}
         <CancelRequestButton
+          revision={row.original.revision}
           requestId={row.original.id ?? ""}
           ownerId={row.original.id_user ?? ""}
           isPending={!row.original.approve_request && !isCancelled(row.original)}
           resource="vacation"
         />
         <SuperAdminForceCancelButton
+          revision={row.original.revision}
           requestId={row.original.id ?? ""}
           isCancelled={isCancelled(row.original)}
           resource="vacation"

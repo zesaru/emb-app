@@ -29,7 +29,7 @@ describe("cancelVacation", () => {
     });
 
     const cancelVacation = (await import("@/actions/cancel-vacation")).default;
-    const result = await cancelVacation(validVacationId);
+    const result = await cancelVacation(validVacationId, 0);
 
     expect(result).toEqual({ success: false, error: "No autenticado" });
   });
@@ -45,7 +45,7 @@ describe("cancelVacation", () => {
     });
 
     const cancelVacation = (await import("@/actions/cancel-vacation")).default;
-    const result = await cancelVacation("not-a-uuid");
+    const result = await cancelVacation("not-a-uuid", 0);
 
     expect(result).toEqual({ success: false, error: "Datos inválidos" });
   });
@@ -61,11 +61,12 @@ describe("cancelVacation", () => {
     });
 
     const cancelVacation = (await import("@/actions/cancel-vacation")).default;
-    const result = await cancelVacation(validVacationId);
+    const result = await cancelVacation(validVacationId, 0);
 
     expect(result).toEqual({ success: true });
     expect(rpcMock).toHaveBeenCalledWith("cancel_own_vacation", {
       p_vacation_id: validVacationId,
+      p_revision: 0,
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/vacaciones/user-1");
   });
@@ -81,7 +82,7 @@ describe("cancelVacation", () => {
     });
 
     const cancelVacation = (await import("@/actions/cancel-vacation")).default;
-    const result = await cancelVacation(validVacationId);
+    const result = await cancelVacation(validVacationId, 0);
 
     expect(result).toEqual({
       success: false,
@@ -100,11 +101,47 @@ describe("cancelVacation", () => {
     });
 
     const cancelVacation = (await import("@/actions/cancel-vacation")).default;
-    const result = await cancelVacation(validVacationId);
+    const result = await cancelVacation(validVacationId, 0);
 
     expect(result).toEqual({
       success: false,
       error: "No autorizado: esta solicitud no te pertenece",
     });
+  });
+
+  it.each([-1, 1.5, NaN, Infinity])("rechaza la revisión inválida %s sin llamar al RPC", async (revision) => {
+    const rpcMock = vi.fn().mockResolvedValue({ error: null });
+    createClientMock.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({ data: { user: { id: "user-1" } }, error: null }),
+      },
+      rpc: rpcMock,
+    });
+
+    const cancelVacation = (await import("@/actions/cancel-vacation")).default;
+    const result = await cancelVacation(validVacationId, revision);
+
+    expect(result).toEqual({ success: false, error: "Datos inválidos" });
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("informa el conflicto cuando la solicitud cambió desde que se mostró", async () => {
+    const rpcMock = vi.fn().mockResolvedValue({ error: { message: "VACATION_CHANGED" } });
+    createClientMock.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({ data: { user: { id: "user-1" } }, error: null }),
+      },
+      rpc: rpcMock,
+    });
+
+    const cancelVacation = (await import("@/actions/cancel-vacation")).default;
+    const result = await cancelVacation(validVacationId, 4);
+
+    expect(result).toEqual({
+      success: false,
+      error: "La solicitud cambió. Revisa los datos actuales antes de volver a cancelar.",
+      conflict: true,
+    });
+    expect(revalidatePathMock).not.toHaveBeenCalled();
   });
 });
