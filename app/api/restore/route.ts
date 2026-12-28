@@ -3,13 +3,6 @@ import { restoreBackup } from "@/actions/restore-backup";
 
 export const dynamic = 'force-dynamic';
 
-/**
- * POST /api/restore
- * Restores a backup from local or cloud storage.
- * Only accessible to admin users.
- *
- * Body: { backupId: string }
- */
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -27,6 +20,12 @@ export async function POST(request: Request) {
 
     const result = await restoreBackup(backupId);
 
+    if (result.code === "FORBIDDEN") {
+      return NextResponse.json({ success: false, error: "Acceso denegado" }, { status: 403 });
+    }
+    if (result.code === "RESTORE_DISABLED") {
+      return NextResponse.json(result, { status: 409 });
+    }
     if (result.success) {
       return NextResponse.json(result, { status: 200 });
     } else {

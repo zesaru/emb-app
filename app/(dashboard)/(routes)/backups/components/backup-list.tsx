@@ -30,9 +30,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Download, Trash2, RotateCcw, HardDrive } from "lucide-react";
-import { RestoreDialog } from "./restore-dialog";
-import { BackupMetadata } from "@/lib/backup/backup-types";
+import { MoreHorizontal, Download, Trash2, HardDrive } from "lucide-react";
+import { type BackupMetadata, RESTORE_DISABLED_MESSAGE } from "@/lib/backup/backup-types";
 
 interface BackupListProps {
   initialBackups: BackupMetadata[];
@@ -107,8 +106,6 @@ export function BackupList({ initialBackups }: BackupListProps) {
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     []
   );
-  const [restoreDialogOpen, setRestoreDialogOpen] = React.useState(false);
-  const [selectedBackup, setSelectedBackup] = React.useState<BackupMetadata | null>(null);
 
   const handleDownload = async (backup: BackupMetadata) => {
     try {
@@ -129,31 +126,6 @@ export function BackupList({ initialBackups }: BackupListProps) {
     } catch (error) {
       console.error("Error downloading backup:", error);
       toast.error("Error al descargar el backup");
-    }
-  };
-
-  const handleRestore = (backup: BackupMetadata) => {
-    setSelectedBackup(backup);
-    setRestoreDialogOpen(true);
-  };
-
-  const confirmRestore = async () => {
-    if (!selectedBackup) return;
-
-    try {
-      const response = await fetch("/api/restore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ backupId: selectedBackup.id }),
-      });
-
-      if (!response.ok) throw new Error("Error al restaurar backup");
-
-      toast.success("Backup restaurado exitosamente");
-      setRestoreDialogOpen(false);
-    } catch (error) {
-      console.error("Error restoring backup:", error);
-      toast.error("Error al restaurar el backup");
     }
   };
 
@@ -217,16 +189,10 @@ export function BackupList({ initialBackups }: BackupListProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {backup.status === "completed" && (
-                <>
-                  <DropdownMenuItem onClick={() => handleDownload(backup)}>
-                    <Download className="mr-2 h-4 w-4" />
-                    Descargar
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleRestore(backup)}>
-                    <RotateCcw className="mr-2 h-4 w-4" />
-                    Restaurar
-                  </DropdownMenuItem>
-                </>
+                <DropdownMenuItem onClick={() => handleDownload(backup)}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Descargar
+                </DropdownMenuItem>
               )}
               <DropdownMenuItem
                 onClick={() => handleDelete(backup)}
@@ -263,7 +229,10 @@ export function BackupList({ initialBackups }: BackupListProps) {
   });
 
   return (
-    <>
+    <section aria-label="Copias del panel">
+      <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+        {RESTORE_DISABLED_MESSAGE}
+      </p>
       <div>
         <div className="flex items-center py-4">
           <Input
@@ -346,15 +315,6 @@ export function BackupList({ initialBackups }: BackupListProps) {
           </Button>
         </div>
       </div>
-
-      {selectedBackup && (
-        <RestoreDialog
-          isOpen={restoreDialogOpen}
-          onClose={() => setRestoreDialogOpen(false)}
-          onConfirm={confirmRestore}
-          backupName={selectedBackup.filename}
-        />
-      )}
-    </>
+    </section>
   );
 }

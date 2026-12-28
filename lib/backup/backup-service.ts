@@ -1,7 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
-import { getSupabaseAdminClient } from '@/lib/supabase/admin';
-import { Database } from '@/types/database.type';
-import { BackupMetadata, BackupResult, RestoreResult } from './backup-types';
+import { BackupMetadata, BackupResult, RestoreResult, RESTORE_DISABLED_MESSAGE } from './backup-types';
 import { storageManager } from './storage-manager';
 import crypto from 'crypto';
 
@@ -192,93 +190,15 @@ export const backupService = {
     }
   },
 
-  async restoreBackup(backupId: string): Promise<RestoreResult> {
-    const supabase = getSupabaseAdminClient();
-    const tablesAffected: string[] = [];
-
-    try {
-      // Try to get from local first, then cloud
-      let backupContent: string;
-
-      // List backups from both locations
-      const localBackups = await storageManager.listLocalBackups();
-      const localBackup = localBackups.find(b => b.id === backupId);
-
-      if (localBackup) {
-        const fs = await import('fs/promises');
-        const buffer = await fs.readFile(`./backups/${localBackup.filename}`);
-        backupContent = buffer.toString('utf-8');
-      } else {
-        // Try cloud storage
-        const cloudBackups = await storageManager.listCloudBackups();
-        const cloudBackup = cloudBackups.find(b => b.id === backupId);
-
-        if (!cloudBackup) {
-          throw new Error('Backup not found');
-        }
-
-        const buffer = await storageManager.downloadFromCloud(cloudBackup.filename);
-        backupContent = buffer.toString('utf-8');
-      }
-
-      // Parse and validate backup data
-      const parsed = JSON.parse(backupContent);
-
-      // Handle both old format (direct data) and new format (with schema)
-      const backupData: BackupData = parsed.version
-        ? parsed as BackupData
-        : {
-            version: '1.0',
-            timestamp: new Date().toISOString(),
-            schema: {},
-            data: parsed as Record<string, any[]>
-          };
-
-      // Validate the payload for each known table before touching the database.
-      const restorePayload: Record<string, any[]> = {};
-      for (const table of TABLES_TO_BACKUP) {
-        const records = backupData.data[table];
-        if (!records) {
-          console.warn(`Table ${table} not found in backup`);
-          continue;
-        }
-
-        if (!Array.isArray(records)) {
-          throw new Error(`Invalid data format for table ${table}`);
-        }
-
-        restorePayload[table] = records;
-      }
-
-      // All 4 tables are wiped and reinserted inside a single Postgres
-      // transaction (restore_backup is one function call), in FK-dependency
-      // order (children before/after users as needed). This avoids both a
-      // partially-restored table on failure and FK violations from deleting
-      // users while a child table still references the old rows.
-      const { data: restoreData, error: restoreError } = await (supabase.rpc as any)(
-        'restore_backup',
-        { p_data: restorePayload },
-      );
-
-      if (restoreError) {
-        throw new Error(`Failed to restore backup: ${restoreError.message}`);
-      }
-
-      tablesAffected.push(...((restoreData?.tables_affected as string[]) ?? []));
-
-      return {
-        success: true,
-        restoredAt: new Date(),
-        tablesAffected
-      };
-    } catch (error) {
-      return {
-        success: false,
-        restoredAt: new Date(),
-        tablesAffected,
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
-    }
+  // The four-table export cannot reconstruct rows lost through cascading deletes.
+  async restoreBackup(_backupId: string): Promise<RestoreResult> {
+    return {
+      success: false,
+      code: 'RESTORE_DISABLED',
+      restoredAt: new Date(),
+      tablesAffected: [],
+      error: RESTORE_DISABLED_MESSAGE,
+    };
   },
 
   async listBackups(): Promise<BackupMetadata[]> {

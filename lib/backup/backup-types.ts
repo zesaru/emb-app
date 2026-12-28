@@ -17,7 +17,11 @@ export interface BackupResult {
   duration: number;
 }
 
+export const RESTORE_DISABLED_MESSAGE =
+  "Restauración desactivada. Estas copias no incluyen los permisos ni los consumos de vacaciones. Restaurarlas podría borrar esos datos.";
+
 export interface RestoreResult {
+  code?: 'RESTORE_DISABLED' | 'FORBIDDEN';
   success: boolean;
   restoredAt: Date;
   tablesAffected: string[];
