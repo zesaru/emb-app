@@ -13,7 +13,7 @@ test("pagina vacaciones, recupera fallos y protege cambios de fechas, aprobacion
   const ids: string[] = [], suffix = randomUUID(), password = `Test-${randomUUID()}!`;
   const failFile = join(process.env.LOCAL_VACATION_ARTIFACTS!, "fail-vacations");
   const accounts = [
-    { email: `vac-admin-${suffix}@example.test`, name: `Vacaciones ${suffix}`, admin: "admin", is_active: true, is_diplomatic: false },
+    { email: `vac-admin-${suffix}@example.test`, name: `Vacaciones ${suffix}`, admin: "admin", role: "super_admin", is_active: true, is_diplomatic: false },
     { email: `vac-staff-${suffix}@example.test`, name: `Vacaciones ${suffix} %_\", Otro`, admin: null, is_active: true, is_diplomatic: false },
     { email: `vac-inactive-${suffix}@example.test`, name: `Vacaciones ${suffix} inactivo`, admin: null, is_active: false, is_diplomatic: false },
     { email: `vac-diplomat-${suffix}@example.test`, name: `Vacaciones ${suffix} diplomático`, admin: null, is_active: true, is_diplomatic: true },
@@ -86,6 +86,14 @@ test("pagina vacaciones, recupera fallos y protege cambios de fechas, aprobacion
       await staff.goto("/vacaciones");
       await expect(staff.getByText("2 solicitudes encontradas", { exact: true })).toBeVisible();
       await expect(staff.locator("tbody tr")).toHaveCount(2);
+      if (process.env.LOCAL_HISTORY_SCREENSHOT) {
+        const names = ["Administración de prueba", "Personal de prueba"];
+        for (const index of [0, 1]) {
+          const name = names[index];
+          expect((await admin.from("users").update({ name }).eq("id", ids[index])).error).toBeNull();
+          accounts[index].name = name;
+        }
+      }
       const reviewed = await admin.from("vacations").select("id").eq("id_user", ids[1]).is("approve_request", null).single();
       expect(reviewed.error).toBeNull();
       const id = reviewed.data!.id;
@@ -105,6 +113,7 @@ test("pagina vacaciones, recupera fallos y protege cambios de fechas, aprobacion
         }).select("id").single();
         expect(cancelled.error).toBeNull();
         const cancelledId = cancelled.data!.id;
+        expect((await owner.rpc("cancel_own_vacation", { p_vacation_id: cancelledId })).error?.code).toBe("PGRST202");
         expect((await owner.rpc("cancel_own_vacation", { p_vacation_id: cancelledId, p_revision: 0 })).error).toBeNull();
         expect((await owner.rpc("change_vacation_dates", { ...edit, p_id: cancelledId })).error?.message).toContain("VACATION_CHANGED");
         expect((await reviewer.rpc("approve_vacation_with_grants", { ...approval, p_vacation_id: cancelledId })).error?.message).toContain("VACATION_CHANGED");
@@ -113,8 +122,12 @@ test("pagina vacaciones, recupera fallos y protege cambios de fechas, aprobacion
       const changePeriod = async (button: string, date: string, save: string) => {
         await staff.getByRole("button", { name: button, exact: true }).click();
         const dialog = staff.getByRole("dialog");
+        if (button === "Cambiar fechas") {
+          await expect(dialog.getByText(/Las fechas coinciden con otra solicitud/)).toBeVisible();
+        }
         await dialog.getByLabel("Inicio").fill(date);
         await dialog.getByLabel("Fin inclusive").fill(date);
+        await expect(dialog.getByText(/Las fechas coinciden con otra solicitud/)).toHaveCount(0);
         await dialog.getByRole("checkbox").check();
         if (process.env.LOCAL_CHANGE_SCREENSHOT) await dialog.screenshot({ path: process.env.LOCAL_CHANGE_SCREENSHOT.replace(".png", date + ".png") });
         await dialog.getByRole("button", { name: save }).click();
@@ -126,6 +139,7 @@ test("pagina vacaciones, recupera fallos y protege cambios de fechas, aprobacion
       expect(await balance()).toBe(10);
       expect((await reviewer.rpc("approve_vacation_with_grants", approval)).error?.message).toContain("VACATION_CHANGED");
       expect((await owner.rpc("change_vacation_dates", edit)).error?.message).toContain("VACATION_CHANGED");
+      expect((await owner.rpc("cancel_own_vacation", { p_vacation_id: id, p_revision: 0 })).error?.message).toContain("VACATION_CHANGED");
       const current = { ...approval, p_revision: 1 };
       expect((await reviewer.rpc("approve_vacation_with_grants", current)).error).toBeNull();
       expect((await reviewer.rpc("approve_vacation_with_grants", current)).error).toBeTruthy();
@@ -148,11 +162,18 @@ test("pagina vacaciones, recupera fallos y protege cambios de fechas, aprobacion
         expect((await reviewer.rpc("change_vacation_dates", { ...accept, p_revision: 2 })).error?.message).toContain("VACATION_CHANGED");
         expect(await period()).toBe("2090-02-01");
       });
+      await page.goto("/");
+      await expect(page.getByRole("region", { name: "Cambios de fechas por revisar" })).toContainText(accounts[1].name);
       await page.goto(`/vacaciones/${ids[1]}`);
       await page.getByRole("button", { name: "Aprobar cambio" }).click();
       await expect(page.locator("tbody")).toContainText("02/03/2090");
       expect(await period()).toBe("2090-03-02");
       expect(await balance()).toBe(9);
+      await expect(page.getByRole("heading", { name: "Cambio aprobado" })).toBeVisible();
+      const outsider = await asUser(3);
+      const hidden = await outsider.rpc("vacation_change_history", { p_owner_id: ids[1] });
+      expect(hidden.error).toBeNull();
+      expect(hidden.data).toEqual([]);
       const notices = await admin.from("dev_email_outbox").select("html_body,triggered_by_user_id")
         .in("triggered_by_user_id", ids).eq("template_name", "VacationDatesChanged");
       expect(notices.error).toBeNull();
@@ -182,6 +203,62 @@ test("pagina vacaciones, recupera fallos y protege cambios de fechas, aprobacion
       const remaining = await admin.from("vacation_grants").select("days_remaining").eq("user_id", ids[1]).order("expires_on");
       expect(remaining.data?.map(row => row.days_remaining)).toEqual([0, 1]);
       expect(await balance()).toBe(9);
+      await test.step("Ver el historial móvil y devolver cada descuento una sola vez", async () => {
+        await staff.goto(`/vacaciones/${ids[1]}`);
+        const history = staff.getByRole("region", { name: "Historial de cambios de fechas" });
+        await expect(history.getByRole("listitem")).toHaveCount(8);
+        await expect(history.getByRole("heading", { name: "Cambio rechazado" })).toBeVisible();
+        if (process.env.LOCAL_HISTORY_SCREENSHOT) {
+          await staff.setViewportSize({ width: 390, height: 2100 });
+          await history.screenshot({ path: process.env.LOCAL_HISTORY_SCREENSHOT, style: "nextjs-portal { display: none }" });
+          await staff.setViewportSize({ width: 390, height: 844 });
+        }
+        const force = (p_id: string, p_revision: number) =>
+          reviewer.rpc("super_admin_force_cancel_vacation", { p_id, p_revision });
+        expect((await owner.rpc("super_admin_force_cancel_vacation", { p_id: id, p_revision: 8 })).error?.message).toContain("NOT_AUTHORIZED");
+        expect((await force(id, 7)).error?.message).toContain("VACATION_CHANGED");
+        expect(await balance()).toBe(9);
+        const attempts = await Promise.all([force(id, 8), force(id, 8)]);
+        expect(attempts.filter(r => !r.error)).toHaveLength(1);
+        expect(attempts.find(r => r.error)?.error?.message).toContain("ALREADY_CANCELLED");
+        expect(await balance()).toBe(10);
+        expect((await force(extra.data!.id, 2)).error).toBeNull();
+        expect((await force(extra.data!.id, 2)).error?.message).toContain("ALREADY_CANCELLED");
+        const restored = await admin.from("vacation_grants").select("days_remaining").eq("user_id", ids[1]);
+        expect(restored.data?.map(r => r.days_remaining)).toEqual([1, 1]);
+        const historical = await admin.from("vacations").select("id").eq("id_user", ids[1]).is("cancelled_at", null).single();
+        expect(historical.error).toBeNull();
+        expect((await force(historical.data!.id, 0)).error).toBeNull();
+        expect(await balance()).toBe(10);
+      });
+      await test.step("Ni un administrador puede resolver su propio traslado", async () => {
+        const own = await admin.from("vacations").insert({
+          id_user: ids[0], request_date: today, start: "2090-05-01", finish: "2090-05-01", days: 1, approve_request: true,
+        }).select("id").single();
+        expect(own.error).toBeNull();
+        const p_id = own.data!.id;
+        expect((await reviewer.rpc("change_vacation_dates", { ...edit, p_id, p_operation: "propose" })).error).toBeNull();
+        for (const p_operation of ["accept", "reject"]) {
+          const decision = await reviewer.rpc("change_vacation_dates", { p_id, p_revision: 1, p_operation });
+          expect(decision.error?.message).toContain("NOT_AUTHORIZED");
+        }
+        expect((await reviewer.rpc("change_vacation_dates", { p_id, p_revision: 1, p_operation: "withdraw" })).error).toBeNull();
+      });
+      await test.step("Un saldo insuficiente conserva la solicitud y las dos fuentes de días", async () => {
+        const large = await admin.from("vacations").insert({
+          id_user: ids[1], request_date: today, start: "2091-05-01", finish: "2091-05-30", days: 30, approve_request: false,
+        }).select("id").single();
+        expect(large.error).toBeNull();
+        const rejected = await reviewer.rpc("approve_vacation_with_grants", {
+          ...approval, p_vacation_id: large.data!.id, p_days: 30,
+        });
+        expect(rejected.error?.message).toContain("INSUFFICIENT_GRANT_BALANCE");
+        expect(await balance()).toBe(10);
+        const unchanged = await admin.from("vacations").select("approve_request,revision").eq("id", large.data!.id).single();
+        expect(unchanged.data).toEqual({ approve_request: false, revision: 0 });
+        const untouched = await admin.from("vacation_grants").select("days_remaining").eq("user_id", ids[1]);
+        expect(untouched.data?.map(r => r.days_remaining)).toEqual([1, 1]);
+      });
       await staff.goto(`/vacaciones?user=${encodeURIComponent(accounts[0].email)}&page=999`);
       await expect(staff.getByText("0 solicitudes encontradas", { exact: true })).toBeVisible();
     } finally { await context.close(); }
