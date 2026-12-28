@@ -39,11 +39,13 @@ export default function CompleteInvitePage() {
 
       if (!cancelled) {
         router.replace("/welcome");
-        router.refresh();
       }
     }
 
-    complete().catch(() => {
+    // Strict Mode remounts the effect. Only the active instance may consume the URL fragment.
+    Promise.resolve().then(() => {
+      if (!cancelled) return complete();
+    }).catch(() => {
       if (!cancelled) setError("No se pudo activar la invitación. Pide al administrador que la reenvíe.");
     });
     return () => { cancelled = true; };
