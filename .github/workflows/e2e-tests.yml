@@ -121,6 +121,8 @@ jobs:
           sha256sum --check "$backup_dir/checksums.sha256" > /dev/null
           # Auth hashes stay private on the disposable runner; never upload this backup.
           echo 'Isolated Supabase backup verified before invitation/logout/vacation tests.'
+      - name: Invitation integration with simulated delivery
+        run: pnpm test:invitation:local
       - name: Invitation failure, recovery and acceptance
         run: pnpm test:invitation:e2e:local
       - name: Logout and session isolation
@@ -133,11 +135,11 @@ jobs:
         if: always() && steps.local-backup.outcome == 'success'
         run: pnpm exec supabase stop --no-backup > /dev/null
 
-  # Anonymous smoke/auth tests use the local Next.js webServer after a main push.
+  # Anonymous smoke/auth tests use the local Next.js webServer on manual runs and main pushes.
   e2e-tests:
     name: E2E Tests
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     timeout-minutes: 30
 
     strategy:
@@ -169,8 +171,10 @@ jobs:
       - name: Run E2E Tests (Shard ${{ matrix.shard }})
         env:
           CI: true
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          BASE_URL: http://localhost:3000
+          # Fictional endpoint intercepted by Playwright. No Supabase service is started here.
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:3000
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: fictional-anon-key
         run: |
           pnpm exec playwright test \
             --project=unauthenticated \
@@ -220,7 +224,7 @@ jobs:
 
             ### E2E Tests
             ${e2eTestsStatus}
-            > Anonymous tests run against the local Next.js server on main pushes. Authenticated flows run against ephemeral local Supabase on PRs and main pushes.
+            > Anonymous tests run against the local Next.js server on manual runs and main pushes. Authenticated flows run against ephemeral local Supabase on PRs and main pushes.
 
             **Commit**: ${{ github.sha }}
             `;
